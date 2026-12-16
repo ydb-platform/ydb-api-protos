@@ -103,6 +103,143 @@ message GlobalVectorKMeansTreeIndex {
     KMeansTreeSettings vector_settings = 3;
 }
 
+message FulltextIndexSettings {
+    // Specifies how text is tokenized during indexing
+    enum Tokenizer {
+        TOKENIZER_UNSPECIFIED = 0;
+
+        // Splits text only by whitespace
+        // Does not split on punctuation
+        // Example:
+        //   Text: "foo-bar baz_lorem ipsum"
+        //   Tokens: ["foo-bar", "baz_lorem", "ipsum"]
+        WHITESPACE = 1;
+
+        // Splits text into sequences of alphabetic and numeric characters
+        // Example:
+        //   Text: "foo-bar baz_lorem ipsum"
+        //   Tokens: ["foo", "bar", "baz", "lorem", "ipsum"]
+        ALPHANUMERIC = 2;
+
+        // Treats the entire input as a single token
+        // No splitting is performed
+        // Example:
+        //   Text: "Hello World!"
+        //   Tokens: ["Hello World!"]
+        KEYWORD = 3;
+
+        // Applies general language-aware tokenization
+        // According to a simplified Unicode UAX#29 standard
+        // Example:
+        //   Text: "The 24.18 Brown-Foxes jumped over the lazy dog's bone!"
+        //   Tokens: ["The", "24.18", "Brown", "Foxes", "jumped", "over", "the", "lazy", "dog's", "bone"]
+        STANDARD = 4;
+    }
+
+    // Text analyzer settings
+    message Analyzers {
+        // See Tokenizer enum
+        optional Tokenizer tokenizer = 1;
+
+        // Comma-separated languages used for language-sensitive operations like stopword filtering and stemming
+        // Example: language = "english,russian"
+        // By default is not specified and no language-specific logic is applied
+        optional string language = 2;
+
+        // Whether to convert tokens to lowercase
+        // Example:
+        //   Token: "Quick"
+        //   Output: "quick"
+        optional bool use_filter_lowercase = 100;
+
+        // Whether to remove common stopwords like "the", "a", "is"
+        // Example: language = "english"
+        //   Tokens: ["the", "quick", "brown"]
+        //   Output: ["quick", "brown"]
+        optional bool use_filter_stopwords = 110;
+
+        // Whether to apply character n-gram indexing to each token
+        // Must be used with filter_ngram_min_length and filter_ngram_max_length
+        // Example: filter_ngram_min_length = 3, filter_ngram_max_length = 4
+        //   Token: "search"
+        //   Output: ["sea", "ear", "arc", "rch", "sear", "earc", "arch"]
+        optional bool use_filter_ngram = 120;
+
+        // Whether to apply edge n-gram indexing (prefix-based) to each token
+        // Used with filter_ngram_min_length and filter_ngram_max_length
+        // Example: filter_ngram_min_length = 3, filter_ngram_max_length = 4
+        //   Token: "search"
+        //   Output: ["sea", "sear"]
+        optional bool use_filter_edge_ngram = 121;
+
+        // Minimum length of n-grams to generate (inclusive)
+        // Must be used with use_filter_ngram or use_filter_edge_ngram
+        // Default value is 3
+        optional int32 filter_ngram_min_length = 122 [(Ydb.value) = ">= 0"];
+
+        // Maximum length of n-grams to generate (inclusive)
+        // Must be used with use_filter_ngram or use_filter_edge_ngram
+        // Default value is 4
+        optional int32 filter_ngram_max_length = 123 [(Ydb.value) = ">= 0"];
+
+        // Whether to filter tokens by their length
+        // Must be used with filter_length_min or filter_length_max
+        // Example: filter_length_min = 4, filter_length_max = 6
+        //   Tokens: ["foo", "fooba", "foobar", "foobarbaz"]
+        //   Output: ["fooba", "foobar"]
+        optional bool use_filter_length = 130;
+
+        // Minimum token length to keep (inclusive)
+        // Must be used with use_filter_length
+        optional int32 filter_length_min = 131 [(Ydb.value) = ">= 0"];
+
+        // Maximum token length to keep (inclusive)
+        // Must be used with use_filter_length
+        optional int32 filter_length_max = 132 [(Ydb.value) = ">= 0"];
+
+        // Whether to apply snowball stemming to each token
+        // Must be used with language option; languages in a list must use distinct scripts so each word can be routed to one stemmer
+        // Example: language = "english,russian"
+        //   Tokens: ["cars", "beautifully", "conspired"]
+        //   Output: ["car", "beauti", "conspir"]
+        optional bool use_filter_snowball = 140;
+
+        // Whether to apply superlemmer suffix replacement to each token
+        // Generalizes lemmas by suffix replacement using a built-in dictionary
+        // Works on UTF-8 text, primarily optimized for Russian
+        // Cannot be used together with use_filter_snowball, use_filter_ngram, or use_filter_edge_ngram
+        // Example:
+        //   Tokens: ["мороженое", "уже"]
+        //   Output: ["мороженый", "узкий"]
+        optional bool use_filter_superlemmer = 141;
+    }
+
+    // Text analyzer settings for a specific column
+    message ColumnAnalyzers {
+        // Name of the column to be indexed
+        optional string column = 1;
+
+        // Analyzer settings specific to this column
+        Analyzers analyzers = 2;
+    }
+
+    // Removed Layout field
+    reserved 1;
+
+    // The final index column is analyzed. Leading columns are filter keys.
+    repeated ColumnAnalyzers columns = 2;
+}
+
+message GlobalFulltextPlainIndex {
+    // The underlying index table settings are not exposed by this API export.
+    FulltextIndexSettings fulltext_settings = 2;
+}
+
+message GlobalFulltextRelevanceIndex {
+    // The underlying index table settings are not exposed by this API export.
+    FulltextIndexSettings fulltext_settings = 2;
+}
+
 message GlobalIndex {
 }
 
@@ -127,6 +264,8 @@ message TableIndex {
        GlobalAsyncIndex global_async_index = 4;
        GlobalUniqueIndex global_unique_index = 6;
        GlobalVectorKMeansTreeIndex global_vector_kmeans_tree_index = 7;
+       GlobalFulltextPlainIndex global_fulltext_plain_index = 8;
+       GlobalFulltextRelevanceIndex global_fulltext_relevance_index = 9;
        GlobalJsonIndex global_json_index = 12;
     }
     // list of columns content to be copied in to index table
@@ -152,6 +291,8 @@ message TableIndexDescription {
        GlobalAsyncIndex global_async_index = 5;
        GlobalUniqueIndex global_unique_index = 8;
        GlobalVectorKMeansTreeIndex global_vector_kmeans_tree_index = 9;
+       GlobalFulltextPlainIndex global_fulltext_plain_index = 10;
+       GlobalFulltextRelevanceIndex global_fulltext_relevance_index = 11;
        GlobalJsonIndex global_json_index = 14;
     }
     Status status = 4;
